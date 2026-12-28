@@ -67,7 +67,7 @@ export default function AppLayout() {
       <div className="flex items-center gap-2.5 px-5 py-5">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white"><UtensilsCrossed className="h-5 w-5" /></span>
         <div className="leading-tight">
-          <p className="font-bold text-white">Campus Meals</p>
+          <p className="font-bold text-white">ePlato</p>
           <p className="text-[13px] text-slate-400">{user.role === 'SUPER_ADMIN'
             ? selectedOrganization && selectedOrganization !== 'platform' ? `Managing ${organizationName || selectedOrganization}` : 'Platform administration'
             : user.role === 'ADMIN' ? `Administration${organizationName ? ` · ${organizationName}` : ''}` : 'Cafeteria staff'}</p>
@@ -112,7 +112,7 @@ export default function AppLayout() {
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button type="button" className="rounded-md p-1.5 text-navy-800 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-          <p className="font-semibold text-navy-800 lg:hidden">Campus Meals</p>
+          <p className="font-semibold text-navy-800 lg:hidden">ePlato</p>
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
             {user.role !== 'SUPER_ADMIN' && <NavLink to="/inbox" className="relative rounded-lg p-2 text-navy-700 hover:bg-slate-100" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>

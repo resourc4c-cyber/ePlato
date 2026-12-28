@@ -1,9 +1,10 @@
 {
-  "installCommand": "npm install --prefix server && npm install --prefix client",
+  "installCommand": "npm install --prefix server && npm install --include=dev --prefix client",
   "buildCommand": "npm run build --prefix client",
   "outputDirectory": "client/dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/:path((?!cron/).*)", "destination": "/api?__eplato_path=:path*" },
+    { "source": "/:path((?!api(?:/|$)).*)", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron/housekeeping", "schedule": "0 8 * * *" }

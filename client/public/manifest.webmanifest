@@ -1,6 +1,6 @@
 {
-  "name": "Campus Meals",
-  "short_name": "Campus Meals",
+  "name": "ePlato",
+  "short_name": "ePlato",
   "description": "University dining payments and meal scanner",
   "start_url": "/",
   "display": "standalone",

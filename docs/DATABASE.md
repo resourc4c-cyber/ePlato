@@ -173,7 +173,7 @@ Computed in `server/src/services/payments.js` (`computeStatus`) and re-evaluated
 
 `server/src/services/meals.js` → `scan()`. The first failing check decides the verdict:
 
-1. Is the code a genuine, current Campus Meals code? → `INVALID_QR` / `QR_EXPIRED`
+1. Is the code a genuine, current ePlato code? → `INVALID_QR` / `QR_EXPIRED`
 2. Is the student account ACTIVE? → `ACCOUNT_INACTIVE`
 3. Is there an open payment plan and a bill for this month? → `PAYMENT_NOT_VALID`
 4. Is the bill overdue? → `PAYMENT_OVERDUE`

@@ -53,7 +53,7 @@ export default function Register() {
       <header className="bg-navy-800 text-white">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-2.5 px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600"><UtensilsCrossed className="h-4 w-4" /></span>
-          <span className="font-bold">Campus Meals</span>
+          <span className="font-bold">ePlato</span>
           <LanguageSwitcher />
           <Link to="/login" className="ml-auto text-[15px] font-semibold text-slate-200 hover:text-white">Sign in</Link>
         </div>

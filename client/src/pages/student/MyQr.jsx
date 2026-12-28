@@ -25,7 +25,7 @@ export function printQrCard(qr) {
     img{width:240px;height:240px;margin:14px auto 4px;display:block}
     .name{font-size:20px;font-weight:700;margin:4px 0 0}.id{color:#475569;margin:2px 0 12px}
     .foot{border-top:1px solid #E2E8F0;padding:8px;font-size:12px;color:#64748B}
-  </style></head><body><div class="card"><div class="top">Campus Meals · ${title}</div>
+  </style></head><body><div class="card"><div class="top">ePlato · ${title}</div>
     <img src="${qr.image}" alt="QR"/><p class="name">${esc(qr.full_name)}</p><p class="id">${esc(qr.student_number)}</p>
     <div class="foot">${code} …${esc(qr.token_hint)} · ${validUntil} ${esc(fmtDate(qr.expires_at))}<br/>${warning}</div></div></body></html>`);
   doc.close();

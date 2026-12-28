@@ -27,7 +27,7 @@ export default function StudentLayout() {
       <header className="sticky top-0 z-20 bg-navy-800 text-white">
         <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600"><UtensilsCrossed className="h-4 w-4" /></span>
-          <p className="font-bold">Campus Meals</p>
+          <p className="font-bold">ePlato</p>
           <nav className="ml-6 hidden gap-1 md:flex" aria-label="Student">
             {NAV.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('rounded-md px-3 py-1.5 text-[15px] font-medium', isActive ? 'bg-brand-600 text-white' : 'text-slate-300 hover:bg-navy-700')}>{label}</NavLink>

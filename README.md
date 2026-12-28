@@ -1,4 +1,4 @@
-# Campus Meals
+# ePlato
 
 A multi-organization web system for dining services. It handles organization-specific student registration, monthly meal payments, QR meal passes, meal scanning, attendance, reports and reminders. Each organization has its own PostgreSQL schema (isolated tables) and its own administrators; platform administrators manage every organization. Amounts are in Rwandan francs (RWF) and times use campus time (Africa/Kigali).
 
@@ -50,13 +50,16 @@ To start the demo data over, run `npm run seed -- --reset --confirm=org_default`
 
 ### Deploying the full app to Vercel
 
-The repository includes Vercel configuration for the React frontend, serverless Express API, and a daily housekeeping cron. Import this GitHub repository into Vercel with the repository root as the project root; Vercel reads `vercel.json` for the build and routing configuration.
+The repository includes Vercel configuration for the React frontend, serverless Express API, and a daily housekeeping cron. Import this GitHub repository into Vercel with the repository root as the project root; Vercel reads `vercel.json` for the build and routing configuration. API requests are rewritten to one Express function, while non-API routes fall back to the client. The client install includes dev dependencies because Vite is needed during the production build.
 
 Set these project environment variables in Vercel (Production, and Preview only if previews should access a separate database):
 
 | Variable | Required value |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection URL reachable from Vercel. Keep it private; do not commit it. |
+| `DATABASE_SSL` | `auto` verifies TLS for production database connections. |
+| `DATABASE_SSL_CA` | Provider CA certificate in PEM format if it is not trusted by the runtime. |
+| `AUTO_MIGRATE` | `true` to apply pending additive migrations when the server starts. |
 | `QR_SECRET` | Stable random value of at least 32 characters. |
 | `COOKIE_SECURE` | `true` |
 | `NOTIFY_MODE` | `live` |

@@ -71,7 +71,7 @@ export default function Login() {
       <div className="relative hidden flex-col justify-between overflow-hidden bg-navy-800 p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600"><UtensilsCrossed className="h-6 w-6" /></span>
-          <span className="text-xl font-bold">Campus Meals</span>
+          <span className="text-xl font-bold">ePlato</span>
         </div>
         <div className="max-w-lg">
           <h1 className="text-[40px] font-bold leading-tight">Payments, meal passes and attendance for the university dining hall.</h1>
@@ -89,7 +89,7 @@ export default function Login() {
           <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white"><UtensilsCrossed className="h-5 w-5" /></span>
-            <span className="text-lg font-bold text-navy-800">Campus Meals</span>
+            <span className="text-lg font-bold text-navy-800">ePlato</span>
           </div>
           <h2 className="text-2xl font-bold text-navy-900">{challenge ? 'Two-factor verification' : 'Sign in'}</h2>
           <p className="mt-1 text-slate-600">{challenge ? 'Enter the 6-digit code from your authenticator app or a recovery code.' : 'Use the email address registered with the dining office.'}</p>

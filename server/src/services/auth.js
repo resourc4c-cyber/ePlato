@@ -150,7 +150,7 @@ async function setupTwoFactor(actor) {
     await db.run('DELETE FROM totp_secrets WHERE user_id = ?', [userId]);
     await db.run('INSERT INTO totp_secrets (user_id, secret_enc, enabled) VALUES (?, ?, FALSE)', [userId, encrypt(secret)]);
   });
-  const issuer = context?.organization?.name || 'Campus Meals';
+  const issuer = context?.organization?.name || 'ePlato';
   const otpauth = `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(user.email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&digits=6&period=30`;
   const qr = await QRCode.toDataURL(otpauth, { width: 240, margin: 1 });
   await audit.log({ actor, action: 'TWO_FACTOR_SETUP_STARTED', entityType: 'user', entityId: userId, ip: null });
@@ -212,8 +212,8 @@ async function requestPasswordReset(email, organizationSlug, { ip, now }) {
       try {
         await notifications.sendEmail(
           user.email,
-          'Campus Meals - Password reset',
-          `Reset your Campus Meals password using this link (valid for 30 minutes):\n${resetUrl}\n\nIf you did not request this, ignore this email.`,
+          'ePlato - Password reset',
+          `Reset your ePlato password using this link (valid for 30 minutes):\n${resetUrl}\n\nIf you did not request this, ignore this email.`,
         );
       } catch {
         await audit.log({ actor: null, action: 'PASSWORD_RESET_EMAIL_FAILED', entityType: 'user', entityId: user.id, ip,
