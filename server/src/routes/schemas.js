@@ -118,7 +118,10 @@ module.exports = {
     admin_phone: z.preprocess((v) => (v === '' ? undefined : v), phone.optional()),
     admin_password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()),
   }),
-  organizationStatus: z.object({ is_active: z.boolean() }),
+  organizationUpdate: z.object({
+    name: trimmed(2, 100).optional(),
+    is_active: z.boolean().optional(),
+  }).refine((v) => v.name !== undefined || v.is_active !== undefined, 'Provide an organization name or status to update.'),
   organizationReset: z.object({ confirmation: z.string().trim().min(1).max(80), reason }),
   broadcast: z.object({ target: z.enum(['ALL_ACTIVE', 'UNPAID', 'STUDENT', 'STAFF']), month: month.optional(), student_id: z.coerce.number().int().positive().optional(),
     title: trimmed(3, 80), message: trimmed(3, 500), channels: z.array(z.enum(['IN_APP', 'SMS', 'EMAIL'])).min(1).default(['IN_APP']) })

@@ -4,6 +4,7 @@ const { getSystemDb, getOrganizationDb, runWithDatabase } = require('../db');
 const { migrateSchema } = require('../db/migrate');
 const { quoteIdent } = require('../db/identifiers');
 const { DEFAULT_MEAL_PLANS } = require('../db/defaults');
+const audit = require('./audit');
 const users = require('./users');
 const { notFound, conflict, badRequest } = require('../utils/errors');
 
@@ -75,19 +76,55 @@ async function create(data, actor, ip) {
   };
 }
 
-async function setActive(id, isActive, actor, ip) {
+async function update(id, changes, actor, ip) {
   const registry = getSystemDb();
   const before = await registry.get('SELECT * FROM organizations WHERE id = ?', [id]);
   if (!before) throw notFound('Organization not found.');
+  const name = changes.name === undefined ? before.name : changes.name;
+  const isActive = changes.is_active === undefined ? Boolean(before.is_active) : changes.is_active;
+  const nameChanged = name !== before.name;
+  const statusChanged = isActive !== Boolean(before.is_active);
+  if (!nameChanged && !statusChanged) return { ...before, is_active: isActive ? 1 : 0 };
   if (before.id === 'default' && !isActive) throw badRequest('The default organization cannot be deactivated.');
+
+  const tenantDb = getOrganizationDb(before);
+  const now = new Date().toISOString();
   await registry.transaction(async () => {
-    if (!isActive) {
-      await getOrganizationDb(before).run('UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL', [new Date().toISOString()]);
+    if (statusChanged && !isActive) {
+      await tenantDb.run('UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL', [now]);
     }
-    await registry.run('UPDATE organizations SET is_active = ?, updated_at = ? WHERE id = ?', [Boolean(isActive), new Date().toISOString(), id]);
-    await platformAudit(actor, 'ORGANIZATION_STATUS_CHANGED', id, { was_active: !!before.is_active, is_active: isActive }, ip);
+    await registry.run('UPDATE organizations SET name = ?, is_active = ?, updated_at = ? WHERE id = ?', [name, isActive, now, id]);
+
+    if (nameChanged) {
+      const current = await tenantDb.get('SELECT value FROM settings WHERE key = ?', ['institution_name']);
+      const oldInstitutionName = current ? JSON.parse(current.value) : null;
+      if (oldInstitutionName !== name) {
+        await tenantDb.run(`INSERT INTO settings (key, value, updated_by, updated_at)
+          VALUES (?, ?, NULL, ?)
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = NULL, updated_at = EXCLUDED.updated_at`,
+        ['institution_name', JSON.stringify(name), now]);
+        await runWithDatabase(tenantDb, { organization: before, platform: true }, () => audit.log({
+          actor,
+          action: 'SETTINGS_UPDATED',
+          entityType: 'settings',
+          entityId: 'institution_name',
+          oldValues: { institution_name: oldInstitutionName },
+          newValues: { institution_name: name },
+          reason: 'Updated with the platform organization name.',
+          ip,
+        }));
+      }
+      await platformAudit(actor, 'ORGANIZATION_NAME_CHANGED', id, { old_name: before.name, name }, ip);
+    }
+    if (statusChanged) {
+      await platformAudit(actor, 'ORGANIZATION_STATUS_CHANGED', id, { was_active: !!before.is_active, is_active: isActive }, ip);
+    }
   });
-  return { ...before, is_active: isActive ? 1 : 0 };
+  return { ...before, name, is_active: isActive ? 1 : 0 };
+}
+
+async function setActive(id, isActive, actor, ip) {
+  return update(id, { is_active: isActive }, actor, ip);
 }
 
 async function reset(id, confirmation, reason, actor, ip) {
@@ -125,4 +162,4 @@ function auditList() {
     FROM platform_audit_logs ORDER BY id DESC LIMIT 500`);
 }
 
-module.exports = { list, create, setActive, reset, auditList };
+module.exports = { list, create, update, setActive, reset, auditList };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Plus, Download, DatabaseBackup } from 'lucide-react';
+import { Copy, Plus, Download, DatabaseBackup, Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
@@ -14,6 +14,7 @@ export default function Organizations() {
   const { data, loading, error, reload } = useApi('/platform/organizations');
   const backupsApi = useApi('/platform/backups');
   const [form, setForm] = useState(null);
+  const [editingOrg, setEditingOrg] = useState(null);
   const [resetOrg, setResetOrg] = useState(null);
   const [confirmation, setConfirmation] = useState('');
   const [reason, setReason] = useState('');
@@ -28,6 +29,19 @@ export default function Organizations() {
       const result = await api.post('/platform/organizations', form);
       setCredentials({ name: result.admin.full_name, email: result.admin.email, password: result.admin.temporary_password });
       setForm(null);
+      reload();
+    } catch (e) { setErrors(e.fields); setMessage(e.message); } finally { setBusy(false); }
+  };
+
+  const rename = async () => {
+    setBusy(true); setErrors({}); setMessage('');
+    try {
+      const result = await api.patch(`/platform/organizations/${editingOrg.id}`, { name: editingOrg.name.trim() });
+      if (localStorage.getItem('campus-meals-organization') === result.organization.slug) {
+        localStorage.setItem('campus-meals-organization-name', result.organization.name);
+      }
+      setEditingOrg(null);
+      toast('Organization name updated.');
       reload();
     } catch (e) { setErrors(e.fields); setMessage(e.message); } finally { setBusy(false); }
   };
@@ -94,6 +108,7 @@ export default function Organizations() {
             { key: 'created_at', label: 'Created', render: (o) => date(o.created_at) },
             { key: 'actions', label: '', render: (o) => <div className="flex flex-wrap justify-end gap-1">
               <Button size="sm" variant="secondary" onClick={() => openConsole(o)} disabled={!o.is_active}>Manage</Button>
+              <Button size="sm" variant="ghost" icon={Pencil} onClick={() => { setErrors({}); setMessage(''); setEditingOrg({ id: o.id, name: o.name }); }}>Edit name</Button>
               <Button size="sm" variant="ghost" icon={DatabaseBackup} loading={busy} onClick={() => backup(o)}>Backup</Button>
               <Button size="sm" variant="ghost" onClick={() => toggle(o)} disabled={o.id === 'default'}>{o.is_active ? 'Deactivate' : 'Activate'}</Button>
               <Button size="sm" variant="ghost" onClick={() => { setErrors({}); setMessage(''); setResetOrg(o); }}>Reset data</Button>
@@ -144,6 +159,16 @@ export default function Organizations() {
               <Input name="admin_password" type="password" autoComplete="new-password" value={form.admin_password} onChange={(e) => setFormField('admin_password', e.target.value)} />
             </Field>
           </div>
+        </div>}
+      </Modal>
+
+      <Modal open={!!editingOrg} onClose={() => setEditingOrg(null)} title="Edit organization name"
+        footer={<><Button variant="secondary" onClick={() => setEditingOrg(null)}>Cancel</Button><Button loading={busy} disabled={!editingOrg || editingOrg.name.trim().length < 2} onClick={rename}>Save name</Button></>}>
+        {editingOrg && <div className="space-y-4">
+          {message && <Alert tone="bad">{message}</Alert>}
+          <Field label="Organization name" required error={errors.name} hint="Also updates the tenant's Institution name used in settings and reports.">
+            <Input value={editingOrg.name} onChange={(e) => setEditingOrg((current) => ({ ...current, name: e.target.value }))} />
+          </Field>
         </div>}
       </Modal>
 

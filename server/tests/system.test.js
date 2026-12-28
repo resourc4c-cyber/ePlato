@@ -821,6 +821,27 @@ describe('Organizations and platform administration', () => {
     assert.equal((await admin.get('/api/platform/organizations')).status, 403);
   });
 
+  test('platform admin can rename an organization and sync its tenant institution name', async () => {
+    const renamed = await platform.patch(`/api/platform/organizations/${organization.id}`)
+      .send({ name: 'Tenant B University' });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.body.organization.name, 'Tenant B University');
+    assert.equal((await getSystemDb().get('SELECT name FROM organizations WHERE id = ?', [organization.id])).name, 'Tenant B University');
+    assert.equal(JSON.parse((await tenantDb.get("SELECT value FROM settings WHERE key = 'institution_name'")).value), 'Tenant B University');
+
+    const tenantAudit = await tenantDb.get("SELECT user_id, user_label, new_values FROM audit_logs WHERE action = 'SETTINGS_UPDATED' ORDER BY id DESC LIMIT 1");
+    assert.equal(tenantAudit.user_id, null);
+    assert.match(tenantAudit.user_label, /Platform Test Admin/);
+    assert.deepEqual(JSON.parse(tenantAudit.new_values), { institution_name: 'Tenant B University' });
+
+    const platformAudit = await getSystemDb().get("SELECT details FROM platform_audit_logs WHERE org_id = ? AND action = 'ORGANIZATION_NAME_CHANGED' ORDER BY id DESC LIMIT 1", [organization.id]);
+    assert.deepEqual(JSON.parse(platformAudit.details), { old_name: 'Tenant B', name: 'Tenant B University' });
+
+    const invalid = await platform.patch(`/api/platform/organizations/${organization.id}`).send({ name: ' ' });
+    assert.equal(invalid.status, 400);
+    assert.equal((await getSystemDb().get('SELECT name FROM organizations WHERE id = ?', [organization.id])).name, 'Tenant B University');
+  });
+
   test('student registration and tenant admin data stay in the selected database', async () => {
     const registered = await client(app).post('/api/auth/register').send({
       ...newStudent(99), password: 'Student@2026', organization_slug: organization.slug,

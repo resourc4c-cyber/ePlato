@@ -13,8 +13,8 @@ router.get('/organizations', async (_req, res) => res.json({ rows: await organiz
 router.post('/organizations', validate(S.organizationCreate), async (req, res) => {
   res.status(201).json(await organizations.create(req.body, req.user, ip(req)));
 });
-router.patch('/organizations/:id', validate(S.organizationStatus), async (req, res) => {
-  res.json({ organization: await organizations.setActive(req.params.id, req.body.is_active, req.user, ip(req)) });
+router.patch('/organizations/:id', validate(S.organizationUpdate), async (req, res) => {
+  res.json({ organization: await organizations.update(req.params.id, req.body, req.user, ip(req)) });
 });
 router.post('/organizations/:id/reset', validate(S.organizationReset), async (req, res) => {
   res.json(await organizations.reset(req.params.id, req.body.confirmation, req.body.reason, req.user, ip(req)));

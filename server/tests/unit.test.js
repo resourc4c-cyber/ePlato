@@ -12,6 +12,7 @@ const request = require('supertest');
 
 const { translate } = require('../src/db/sql');
 const ids = require('../src/db/identifiers');
+const schemas = require('../src/routes/schemas');
 const conn = require('../src/db/connection');
 const mw = require('../src/middleware');
 const { createRouter } = require('../src/routes/helpers');
@@ -73,6 +74,15 @@ describe('Schema identifiers', () => {
     for (const bad of ['a"b', 'a;b', 'A', '1a', 'a b', '', 'x'.repeat(64), 'public.users', null]) {
       assert.throws(() => ids.quoteIdent(bad), /unsafe database identifier/, String(bad));
     }
+  });
+});
+
+describe('Platform organization updates', () => {
+  test('requires a valid name or active status and trims the edited name', () => {
+    assert.deepEqual(schemas.organizationUpdate.parse({ name: '  New Campus  ' }), { name: 'New Campus' });
+    assert.deepEqual(schemas.organizationUpdate.parse({ is_active: false }), { is_active: false });
+    assert.equal(schemas.organizationUpdate.safeParse({}).success, false);
+    assert.equal(schemas.organizationUpdate.safeParse({ name: ' ' }).success, false);
   });
 });
 
