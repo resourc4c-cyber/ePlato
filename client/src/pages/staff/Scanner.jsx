@@ -5,13 +5,13 @@ import { useApi } from '../../lib/hooks';
 import { mealName, money, time as fmtTime, titleCase } from '../../lib/format';
 import { Avatar, Badge, Button, Card, Select, cx, scanBadge } from '../../components/ui';
 
-// Verdict styling. Green = serve, orange = stop but not a payment problem, red = refuse.
+// Successful scans are green, rejected scans are red, and offline scans remain amber.
 const VERDICT = {
   APPROVED: { tone: 'ok', icon: CheckCircle2, label: 'Meal recorded' },
-  ALREADY_SERVED: { tone: 'warn', icon: AlertTriangle, label: 'Already served' },
-  OUTSIDE_MEAL_TIME: { tone: 'warn', icon: AlertTriangle, label: 'Outside meal time' },
-  MEAL_NOT_AVAILABLE: { tone: 'warn', icon: AlertTriangle, label: 'Meal not available' },
-  NOT_IN_PLAN: { tone: 'warn', icon: AlertTriangle, label: 'Not in meal plan' },
+  ALREADY_SERVED: { tone: 'bad', icon: XCircle, label: 'Already served' },
+  OUTSIDE_MEAL_TIME: { tone: 'bad', icon: XCircle, label: 'Outside meal time' },
+  MEAL_NOT_AVAILABLE: { tone: 'bad', icon: XCircle, label: 'Meal not available' },
+  NOT_IN_PLAN: { tone: 'bad', icon: XCircle, label: 'Not in meal plan' },
   PAYMENT_NOT_VALID: { tone: 'bad', icon: XCircle, label: 'Payment not valid' },
   PAYMENT_OVERDUE: { tone: 'bad', icon: XCircle, label: 'Payment overdue' },
   ACCOUNT_INACTIVE: { tone: 'bad', icon: XCircle, label: 'Account not active' },
