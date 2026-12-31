@@ -1,5 +1,5 @@
 'use strict';
-const { getDb } = require('../db');
+const { getDb, getSystemDb, getOrganizationDb, getDatabaseContext } = require('../db');
 const audit = require('./audit');
 const qr = require('./qr');
 const payments = require('./payments');
@@ -75,6 +75,84 @@ async function create(data, actor, { ip, now, selfRegistered = false, password }
       }
     }
     return { student: await getById(id), temporary_password: selfRegistered ? undefined : plainPassword };
+  });
+}
+
+async function findInOtherOrganizations(q) {
+  const currentOrganization = getDatabaseContext()?.organization;
+  if (!currentOrganization) throw badRequest('Select an organization before searching for students.');
+  const organizations = await getSystemDb().all(
+    'SELECT id, slug, name, db_key FROM organizations WHERE is_active = TRUE ORDER BY name, id',
+  );
+  const matches = [];
+  for (const organization of organizations) {
+    if (organization.id === currentOrganization.id) continue;
+    const rows = await getOrganizationDb(organization).all(`SELECT s.id, s.student_number, s.full_name, s.email,
+        s.faculty, s.program, s.year_of_study, s.status
+      FROM students s JOIN users u ON u.id = s.user_id
+      WHERE u.is_active = TRUE AND s.status <> 'REJECTED'
+        AND (s.full_name ILIKE @q OR s.student_number ILIKE @q OR s.email ILIKE @q)
+      ORDER BY s.full_name, s.id LIMIT 10`, { q: `%${q}%` });
+    for (const student of rows) {
+      matches.push({ ...student, organization: { slug: organization.slug, name: organization.name } });
+    }
+    if (matches.length >= 50) break;
+  }
+  return { rows: matches.slice(0, 50) };
+}
+
+async function importFromOrganization({ organizationSlug, studentId, mealPlanId, status = 'APPROVED' }, actor, { ip, now }) {
+  const currentOrganization = getDatabaseContext()?.organization;
+  if (!currentOrganization) throw badRequest('Select an organization before importing a student.');
+  if (!['PENDING', 'APPROVED'].includes(status)) throw badRequest('New students start as pending or approved.');
+  const registry = getSystemDb();
+  const sourceOrganization = await registry.get(
+    'SELECT id, slug, name, db_key, is_active FROM organizations WHERE lower(slug) = lower(?)',
+    [organizationSlug],
+  );
+  if (!sourceOrganization || !sourceOrganization.is_active) throw notFound('Source organization not found.');
+  if (sourceOrganization.id === currentOrganization.id) throw badRequest('Choose a different organization.');
+
+  const source = await getOrganizationDb(sourceOrganization).get(`SELECT s.*, u.password_hash, u.is_active AS login_active
+    FROM students s JOIN users u ON u.id = s.user_id
+    WHERE s.id = ? AND u.role_id = 3`, [studentId]);
+  if (!source || !source.login_active || source.status === 'REJECTED') {
+    throw notFound('An active student record was not found in the source organization.');
+  }
+
+  const data = {
+    ...pick(source),
+    registration_date: localParts(now, await settings.get('timezone')).date,
+    meal_plan_id: mealPlanId,
+  };
+  await assertUnique(data);
+  await assertPlan(mealPlanId);
+
+  return getDb().transaction(async () => {
+    const userInfo = await getDb().get(`INSERT INTO users (public_id, email, password_hash, role_id, full_name, phone)
+      VALUES (?, ?, ?, 3, ?, ?) RETURNING id`,
+    [`USR-${randomCode(10)}`, source.email, source.password_hash, source.full_name, source.phone]);
+    const internalId = `STU-${randomCode(8)}`;
+    const created = await getDb().get(`INSERT INTO students (internal_id, user_id, student_number, full_name, phone, email, gender, faculty, program,
+        year_of_study, registration_date, meal_plan_id, status, photo_data, emergency_name, emergency_phone, approved_by, approved_at)
+      VALUES (@internal_id, @user_id, @student_number, @full_name, @phone, @email, @gender, @faculty, @program,
+        @year_of_study, @registration_date, @meal_plan_id, @status, @photo_data, @emergency_name, @emergency_phone, @approved_by, @approved_at)
+      RETURNING id`, {
+      internal_id: internalId, user_id: userInfo.id, ...data, status,
+      approved_by: status === 'APPROVED' ? actor.id : null,
+      approved_at: status === 'APPROVED' ? now.toISOString() : null,
+    });
+    if (status === 'APPROVED') await billCurrentAndFuture(created.id, now);
+    await audit.log({
+      actor, ip, action: 'STUDENT_IMPORTED', entityType: 'student', entityId: created.id,
+      newValues: {
+        student_number: source.student_number,
+        full_name: source.full_name,
+        status,
+        source_organization: sourceOrganization.slug,
+      },
+    });
+    return { student: await getById(created.id), imported: true };
   });
 }
 
@@ -228,4 +306,7 @@ async function resetPassword(id, actor, { ip, now }) {
   return { temporary_password: pwd };
 }
 
-module.exports = { create, update, setStatus, getById, detail, list, resetPassword, billCurrentAndFuture, TRANSITIONS };
+module.exports = {
+  create, findInOtherOrganizations, importFromOrganization, update, setStatus, getById, detail, list,
+  resetPassword, billCurrentAndFuture, TRANSITIONS,
+};

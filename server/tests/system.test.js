@@ -920,6 +920,38 @@ describe('Organizations and platform administration', () => {
     assert.ok(auditRows.body.rows.some((row) => row.action === 'ORGANIZATION_RESET_COMPLETED'));
   });
 
+  test('tenant admins can import an existing student from another organization without exposing credentials', async () => {
+    const source = await db.get("SELECT id FROM students WHERE email = 'student1@test.rw'");
+    const sourceCredential = await db.get(`SELECT u.password_hash FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = ?`, [source.id]);
+    const lookup = await tenantAdmin.get('/api/admin/students/lookup?q=student1%40test.rw');
+    assert.equal(lookup.status, 200);
+    assert.equal(lookup.body.rows.length, 1);
+    assert.equal(lookup.body.rows[0].organization.slug, 'default');
+    assert.equal(lookup.body.rows[0].email, 'student1@test.rw');
+
+    const imported = await tenantAdmin.post('/api/admin/students/import').send({
+      organization_slug: 'default', student_id: source.id, meal_plan_id: 1,
+    });
+    assert.equal(imported.status, 201);
+    assert.equal(imported.body.imported, true);
+    assert.equal(imported.body.student.email, 'student1@test.rw');
+    assert.equal(JSON.stringify(imported.body).includes('password_hash'), false);
+    const targetCredential = await tenantDb.get(`SELECT u.password_hash FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = ?`, [imported.body.student.id]);
+    assert.equal(targetCredential.password_hash, sourceCredential.password_hash);
+    assert.equal((await tenantDb.get('SELECT COUNT(*) c FROM students WHERE email = ?', ['student1@test.rw'])).c, 1);
+
+    const importedStudent = client(app);
+    await importedStudent.login('student1@test.rw', 'Student@2026', organization.slug);
+    assert.equal((await importedStudent.get('/api/me/student/overview')).status, 200);
+    assert.equal((await tenantAdmin.post('/api/admin/students/import').send({
+      organization_slug: 'default', student_id: source.id, meal_plan_id: 1,
+    })).status, 409);
+    assert.equal((await staff.get('/api/admin/students/lookup?q=student1')).status, 403);
+    const auditRow = await tenantDb.get("SELECT action, new_values FROM audit_logs WHERE action = 'STUDENT_IMPORTED' ORDER BY id DESC LIMIT 1");
+    assert.equal(auditRow.action, 'STUDENT_IMPORTED');
+    assert.equal(JSON.parse(auditRow.new_values).source_organization, 'default');
+  });
+
   test('deactivation revokes tenant sessions and reactivation permits a new sign-in', async () => {
     assert.equal((await platform.patch(`/api/platform/organizations/${organization.id}`).send({ is_active: false })).status, 200);
     assert.equal((await tenantAdmin.get('/api/admin/students')).status, 401);

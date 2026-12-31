@@ -49,8 +49,19 @@ router.get('/students', validate(S.studentList, 'query'), async (req, res) => {
   await payments.refreshStatuses(req.now);
   res.json(await students.list(req.validQuery, req.now));
 });
+router.get('/students/lookup', validate(S.studentLookup, 'query'), async (req, res) => {
+  res.json(await students.findInOtherOrganizations(req.validQuery.q));
+});
 router.post('/students', validate(S.studentCreate), async (req, res) => {
   res.status(201).json(await students.create(req.body, req.user, { ip: ip(req), now: req.now }));
+});
+router.post('/students/import', validate(S.studentImport), async (req, res) => {
+  const { organization_slug: organizationSlug, student_id: studentId, meal_plan_id: mealPlanId, status } = req.body;
+  res.status(201).json(await students.importFromOrganization(
+    { organizationSlug, studentId, mealPlanId, status },
+    req.user,
+    { ip: ip(req), now: req.now },
+  ));
 });
 router.get('/students/:id', idParam(), async (req, res) => {
   await payments.refreshStatuses(req.now);

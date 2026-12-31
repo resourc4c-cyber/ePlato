@@ -71,6 +71,13 @@ module.exports = {
     ])).max(20),
   }),
   studentCreate: studentBase.extend({ status: z.enum(['PENDING', 'APPROVED']).optional() }),
+  studentLookup: z.object({ q: trimmed(2, 100) }),
+  studentImport: z.object({
+    organization_slug: trimmed(1, 80),
+    student_id: z.coerce.number().int().positive(),
+    meal_plan_id: z.coerce.number().int().positive(),
+    status: z.enum(['PENDING', 'APPROVED']).optional(),
+  }),
   studentUpdate: studentBase.partial().extend({ reason: z.string().trim().max(300).optional() }),
   studentStatus: z.object({ status: z.enum(['APPROVED', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'REJECTED']), reason: z.string().trim().max(300).optional() }),
   studentList: z.object({

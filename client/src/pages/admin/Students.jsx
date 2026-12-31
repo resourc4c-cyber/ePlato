@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Copy, UserPlus } from 'lucide-react';
+import { Copy, Search, UserPlus } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useApi, useDebounced } from '../../lib/hooks';
 import { date as fmtDate, money, monthLabel } from '../../lib/format';
@@ -18,13 +18,40 @@ export function useMeta() {
 function AddStudent({ open, onClose, onCreated, meta }) {
   const [form, setForm] = useState(emptyStudent);
   const [status, setStatus] = useState('APPROVED');
+  const [sourceMode, setSourceMode] = useState(false);
+  const [sourceSearch, setSourceSearch] = useState('');
+  const [matches, setMatches] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [mealPlanId, setMealPlanId] = useState('');
+  const [sourceStatus, setSourceStatus] = useState('APPROVED');
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState('');
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(null);
   const toast = useToast();
+  const debouncedSourceSearch = useDebounced(sourceSearch);
 
-  const close = () => { setForm(emptyStudent); setErrors({}); setError(''); setCreated(null); onClose(); };
+  useEffect(() => {
+    if (!open || !sourceMode || debouncedSourceSearch.trim().length < 2) {
+      setMatches([]); setSelected(null); setLookupError(''); setLookupBusy(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setLookupBusy(true); setLookupError('');
+    api.get('/admin/students/lookup', { q: debouncedSourceSearch.trim() })
+      .then((result) => { if (!cancelled) setMatches(result.rows); })
+      .catch((err) => { if (!cancelled) setLookupError(err.message); })
+      .finally(() => { if (!cancelled) setLookupBusy(false); });
+    return () => { cancelled = true; };
+  }, [open, sourceMode, debouncedSourceSearch]);
+
+  const close = () => {
+    setForm(emptyStudent); setErrors({}); setError(''); setCreated(null); setSourceMode(false);
+    setSourceSearch(''); setMatches([]); setSelected(null); setMealPlanId(''); setLookupError('');
+    onClose();
+  };
   const submit = async () => {
     setBusy(true); setErrors({}); setError('');
     try {
@@ -32,33 +59,91 @@ function AddStudent({ open, onClose, onCreated, meta }) {
       setCreated(r); onCreated();
     } catch (e) { setErrors(e.fields); setError(e.message); } finally { setBusy(false); }
   };
+  const importStudent = async () => {
+    if (!selected || !mealPlanId) return;
+    setBusy(true); setError('');
+    try {
+      const result = await api.post('/admin/students/import', {
+        organization_slug: selected.organization.slug,
+        student_id: selected.id,
+        meal_plan_id: Number(mealPlanId),
+        status: sourceStatus,
+      });
+      setCreated(result); onCreated();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
 
   return (
     <Modal open={open} onClose={close} wide title={created ? 'Student added' : 'Add a student'}
-      footer={created ? <Button onClick={close}>Done</Button> : <><Button variant="secondary" onClick={close}>Cancel</Button><Button loading={busy} onClick={submit}>Add student</Button></>}>
+      footer={created ? <Button onClick={close}>Done</Button> : sourceMode ? (
+        <><Button variant="secondary" onClick={close}>Cancel</Button><Button loading={busy} disabled={!selected || !mealPlanId} onClick={importStudent}>Import student</Button></>
+      ) : <><Button variant="secondary" onClick={close}>Cancel</Button><Button loading={busy} onClick={submit}>Add student</Button></>}>
       {created ? (
         <div className="space-y-4">
-          <Alert tone="ok" title={`${created.student.full_name} was added (${created.student.internal_id}).`}>
+          <Alert tone="ok" title={`${created.student.full_name} was ${created.imported ? 'imported' : 'added'} (${created.student.internal_id}).`}>
             {created.student.status === 'APPROVED' ? 'The account is approved. It becomes active, and the QR code is issued, when the first monthly payment is recorded.' : 'The account is pending approval.'}
           </Alert>
-          <div className="rounded-lg border border-slate-200 p-4">
+          {created.imported ? <p className="text-sm text-slate-600">The existing password still works for this organization. No password was displayed or changed.</p> : <div className="rounded-lg border border-slate-200 p-4">
             <p className="text-sm font-semibold text-navy-800">Temporary password</p>
             <p className="text-sm text-slate-500">Shown once. Give it to the student; they should change it after signing in.</p>
             <div className="mt-2 flex items-center gap-2">
               <code className="rounded bg-slate-100 px-3 py-1.5 font-mono text-[17px]" data-testid="temp-password">{created.temporary_password}</code>
               <Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard?.writeText(created.temporary_password); toast('Copied.'); }}>Copy</Button>
             </div>
-          </div>
+          </div>}
         </div>
       ) : (
         <div className="space-y-5">
           {error && <Alert tone="bad">{error}</Alert>}
-          <StudentForm mode="create" value={form} onChange={setForm} errors={errors} mealPlans={meta?.meal_plans || []} faculties={meta?.faculties || []} />
-          <Field label="Initial status" hint="Approved students are billed and become active once they pay.">
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="max-w-xs">
-              <option value="APPROVED">Approved</option><option value="PENDING">Pending review</option>
-            </Select>
-          </Field>
+          <div className="flex gap-2 border-b border-slate-200 pb-3">
+            <Button size="sm" variant={sourceMode ? 'secondary' : 'primary'} onClick={() => setSourceMode(false)}>Enter details</Button>
+            <Button size="sm" variant={sourceMode ? 'primary' : 'secondary'} icon={Search} onClick={() => setSourceMode(true)}>Find in another organization</Button>
+          </div>
+          {sourceMode ? (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600">Search registered students in other active organizations. Their profile and current password are reused; password details are never shown.</p>
+              <Field label="Search by name, student ID or email">
+                <Input value={sourceSearch} onChange={(e) => { setSourceSearch(e.target.value); setMatches([]); setSelected(null); }} placeholder="Type at least 2 characters" />
+              </Field>
+              {lookupError && <Alert tone="bad">{lookupError}</Alert>}
+              {lookupBusy && <p className="text-sm text-slate-500">Searching other organizations…</p>}
+              {!lookupBusy && debouncedSourceSearch.trim().length >= 2 && !lookupError && matches.length === 0 && <p className="text-sm text-slate-500">No matching student found.</p>}
+              <div className="max-h-64 space-y-2 overflow-y-auto">
+                {matches.map((match) => (
+                  <button key={`${match.organization.slug}-${match.id}`} type="button" onClick={() => setSelected(match)}
+                    className={`w-full rounded-lg border p-3 text-left ${selected?.organization.slug === match.organization.slug && selected?.id === match.id ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                    <span className="block font-semibold text-navy-900">{match.full_name} · {match.student_number}</span>
+                    <span className="block text-sm text-slate-600">{match.email} · {match.organization.name}</span>
+                    <span className="block text-sm text-slate-500">{match.faculty} · {match.program} · Year {match.year_of_study}</span>
+                  </button>
+                ))}
+              </div>
+              {selected && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Meal plan in this organization" required>
+                    <Select value={mealPlanId} onChange={(e) => setMealPlanId(e.target.value)}>
+                      <option value="">Choose a plan…</option>
+                      {(meta?.meal_plans || []).map((p) => <option key={p.id} value={p.id}>{p.name} · {money(p.monthly_fee)}/month</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Initial status">
+                    <Select value={sourceStatus} onChange={(e) => setSourceStatus(e.target.value)}>
+                      <option value="APPROVED">Approved</option><option value="PENDING">Pending review</option>
+                    </Select>
+                  </Field>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <StudentForm mode="create" value={form} onChange={setForm} errors={errors} mealPlans={meta?.meal_plans || []} faculties={meta?.faculties || []} />
+              <Field label="Initial status" hint="Approved students are billed and become active once they pay.">
+                <Select value={status} onChange={(e) => setStatus(e.target.value)} className="max-w-xs">
+                  <option value="APPROVED">Approved</option><option value="PENDING">Pending review</option>
+                </Select>
+              </Field>
+            </>
+          )}
         </div>
       )}
     </Modal>

@@ -43,7 +43,7 @@ Rate limits: 600 requests/min per IP overall, login 20 attempts per 15 min per I
 
 | Area | Endpoints |
 |---|---|
-| Students | `GET /admin/students` (filters: `q, faculty, program, status, paymentStatus, mealPlanId, year, month, sort, dir, page, pageSize`), `POST /admin/students`, `GET/PATCH /admin/students/:id`, `POST /admin/students/:id/status` `{ status, reason }`, `GET/POST /admin/students/:id/qr` (POST regenerates, needs `reason`), `POST /admin/students/:id/reset-password` |
+| Students | `GET /admin/students` (filters: `q, faculty, program, status, paymentStatus, mealPlanId, year, month, sort, dir, page, pageSize`), `GET /admin/students/lookup?q=...` (find active students in other organizations), `POST /admin/students/import` `{ organization_slug, student_id, meal_plan_id, status? }` (imports profile and reuses the password credential without returning it), `POST /admin/students`, `GET/PATCH /admin/students/:id`, `POST /admin/students/:id/status` `{ status, reason }`, `GET/POST /admin/students/:id/qr` (POST regenerates, needs `reason`), `POST /admin/students/:id/reset-password` |
 | Meal plan types | `GET/POST /admin/meal-plans`, `PATCH /admin/meal-plans/:id` |
 | Monthly plans | `GET/POST /admin/payment-plans` (creating bills all approved/active students), `PATCH /admin/payment-plans/:id` |
 | Balances | `GET /admin/subscriptions`, `PATCH /admin/subscriptions/:id` `{ amount_due, reason }` |
