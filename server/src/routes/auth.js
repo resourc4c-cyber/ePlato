@@ -4,9 +4,11 @@ const config = require('../config/env');
 const S = require('./schemas');
 const { validate, requireAuth, COOKIE } = require('../middleware');
 const auth = require('../services/auth');
+const users = require('../services/users');
 const students = require('../services/students');
 const settings = require('../services/settings');
 const { getDb, getSystemDb } = require('../db');
+const { forbidden } = require('../utils/errors');
 const { ip, createRouter } = require('./helpers');
 
 const router = createRouter();
@@ -81,6 +83,11 @@ router.get('/session', (req, res) => {
 router.get('/me', requireAuth, (req, res) => {
   const { session_id: _s, ...user } = req.user;
   res.json({ user });
+});
+
+router.patch('/profile', requireAuth, validate(S.userProfileUpdate), async (req, res) => {
+  if (!['ADMIN', 'STAFF', 'SUPER_ADMIN'].includes(req.user.role)) throw forbidden('Only staff and administrators can update this profile.');
+  res.json({ user: await users.updateOwnProfile(req.user.id, req.body, req.user, { ip: ip(req), now: req.now }) });
 });
 
 /** Public info for the login and registration screens. */

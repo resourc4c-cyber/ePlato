@@ -89,6 +89,11 @@ module.exports = {
     sort: blankToUndef(z.enum(['name', 'student_number', 'faculty', 'registered', 'status', 'balance'])), dir: blankToUndef(z.enum(['asc', 'desc'])),
   }),
   profileUpdate: z.object({ phone: phone.optional(), emergency_name: optionalText(100), emergency_phone: z.preprocess((v) => (v === '' ? null : v), phone.optional().nullable()), photo_data: photo }),
+  userProfileUpdate: z.object({
+    full_name: trimmed(3, 100),
+    phone: z.preprocess((v) => (v === '' ? null : v), phone.optional().nullable()),
+    photo_data: photo,
+  }),
   mealPlanCreate: z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,20}$/), name: trimmed(3, 60), includes_lunch: z.boolean(), includes_dinner: z.boolean(), monthly_fee: money }),
   mealPlanUpdate: z.object({ name: trimmed(3, 60).optional(), includes_lunch: z.boolean().optional(), includes_dinner: z.boolean().optional(),
     monthly_fee: z.coerce.number().int().min(0).max(10_000_000).optional(), is_active: z.boolean().optional(), reason: z.string().trim().max(300).optional() }),

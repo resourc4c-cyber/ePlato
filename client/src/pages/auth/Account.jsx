@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Camera, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, useToast } from '../../components/ui';
+import { resizeImage } from '../../lib/image';
+import { Alert, Avatar, Badge, Button, Card, Field, Input, PageHeader, useToast } from '../../components/ui';
 
 export default function Account() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const toast = useToast();
+  const [profile, setProfile] = useState({ full_name: user.full_name, phone: user.phone || '', photo_data: user.photo_data || null });
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileError, setProfileError] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
   const [f, setF] = useState({ current_password: '', new_password: '', confirm: '' });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
@@ -19,6 +25,31 @@ export default function Account() {
   useEffect(() => {
     api.get('/auth/2fa/status').then(setTwoFactor).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setProfile({ full_name: user.full_name, phone: user.phone || '', photo_data: user.photo_data || null });
+  }, [user]);
+
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    setProfileBusy(true); setProfileErrors({}); setProfileError('');
+    try {
+      await api.patch('/auth/profile', profile);
+      await refresh();
+      toast('Profile saved.');
+    } catch (err) { setProfileErrors(err.fields || {}); setProfileError(err.message); }
+    finally { setProfileBusy(false); }
+  };
+  const changePhoto = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const photoData = await resizeImage(file);
+      setProfile((current) => ({ ...current, photo_data: photoData }));
+      setProfileErrors((current) => ({ ...current, photo_data: undefined }));
+      setProfileError('');
+    } catch (err) { setProfileErrors((current) => ({ ...current, photo_data: err.message })); }
+  };
 
   const setupTwoFactor = async () => {
     setTwoFactorBusy(true); setError('');
@@ -62,9 +93,29 @@ export default function Account() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="My account" />
-      <Card title="Profile" className="mb-5">
+      {user.role !== 'STUDENT' && (
+        <Card title="Profile" className="mb-5">
+          <form onSubmit={saveProfile} className="space-y-4">
+            {profileError && <Alert tone="bad">{profileError}</Alert>}
+            <div className="flex items-center gap-4">
+              <Avatar name={profile.full_name} photo={profile.photo_data} size={64} />
+              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-50">
+                <Camera className="h-4 w-4" />Change photo
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={changePhoto} />
+              </label>
+              {profile.photo_data && <Button type="button" variant="ghost" size="sm" icon={Trash2} onClick={() => setProfile((current) => ({ ...current, photo_data: null }))}>Remove</Button>}
+            </div>
+            {profileErrors.photo_data && <p className="text-sm text-bad-600">{profileErrors.photo_data}</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" error={profileErrors.full_name}><Input value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} /></Field>
+              <Field label="Phone" error={profileErrors.phone}><Input type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></Field>
+            </div>
+            <Button type="submit" loading={profileBusy}>Save profile</Button>
+          </form>
+        </Card>
+      )}
+      <Card title="Account details" className="mb-5">
         <dl className="grid gap-3 text-[15px] sm:grid-cols-2">
-          <div><dt className="text-sm text-slate-500">Name</dt><dd className="font-semibold">{user.full_name}</dd></div>
           <div><dt className="text-sm text-slate-500">Email</dt><dd className="font-semibold">{user.email}</dd></div>
           <div><dt className="text-sm text-slate-500">Role</dt><dd><Badge status={user.role} /></dd></div>
           {user.staff_location && <div><dt className="text-sm text-slate-500">Default location</dt><dd className="font-semibold">{user.staff_location}</dd></div>}

@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   role_id        INTEGER NOT NULL REFERENCES roles(id),
   full_name      TEXT NOT NULL,
   phone          TEXT,
+  photo_data     TEXT,
   is_active      BOOLEAN NOT NULL DEFAULT TRUE,
   failed_logins  INTEGER NOT NULL DEFAULT 0,
   locked_until   TEXT,

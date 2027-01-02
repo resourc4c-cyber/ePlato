@@ -685,6 +685,32 @@ describe('Student portal and security', () => {
     assert.equal(r.body.student.meal_plan_id, 1);
   });
 
+  test('staff and administrators can update their own profile photo and details', async () => {
+    const photo = `data:image/jpeg;base64,${Buffer.from('profile-image').toString('base64')}`;
+    const original = await db.get("SELECT full_name, phone, photo_data FROM users WHERE email='admin@test.rw'");
+    const adminUpdate = await admin.patch('/api/auth/profile').send({
+      full_name: 'Updated Admin', phone: '+250788123456', photo_data: photo,
+    });
+    assert.equal(adminUpdate.status, 200);
+    assert.equal((await admin.get('/api/auth/session')).body.user.photo_data, photo);
+    await db.run("UPDATE users SET full_name=?, phone=?, photo_data=? WHERE email='admin@test.rw'", [original.full_name, original.phone, original.photo_data]);
+
+    const staffId = (await db.get("INSERT INTO users (public_id, email, password_hash, role_id, full_name) VALUES ('USR-profile','profile@test.rw', ?, 2, 'Profile Staff') RETURNING id",
+      [hashPassword('Profile@2026')])).id;
+    const profileStaff = client(app, T.lunch); await profileStaff.login('profile@test.rw', 'Profile@2026');
+    const staffUpdate = await profileStaff.patch('/api/auth/profile').send({
+      full_name: 'Updated Staff', phone: '+250788123456', photo_data: photo,
+    });
+    assert.equal(staffUpdate.status, 200);
+    assert.equal(staffUpdate.body.user.photo_data, photo);
+    assert.equal((await profileStaff.get('/api/auth/session')).body.user.full_name, 'Updated Staff');
+    assert.equal((await db.get('SELECT photo_data FROM users WHERE id=?', [staffId])).photo_data, photo);
+
+    const student = client(app, T.lunch); await student.login('student1@test.rw', 'Student@2026');
+    assert.equal((await student.patch('/api/auth/profile').send({ full_name: 'Not allowed', photo_data: photo })).status, 403);
+    assert.equal((await profileStaff.patch('/api/auth/profile').send({ full_name: 'Invalid photo', photo_data: 'data:text/html;base64,SGk=' })).status, 400);
+  });
+
   test('malicious input is handled safely', async () => {
     const inj = await admin.get(`/api/admin/students?q=${encodeURIComponent("' OR 1=1; DROP TABLE students; --")}`);
     assert.equal(inj.status, 200); assert.equal(inj.body.rows.length, 0);

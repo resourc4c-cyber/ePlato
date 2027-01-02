@@ -85,7 +85,7 @@ export default function AppLayout() {
       </ul>
       <div className="border-t border-navy-700 p-3">
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <Avatar name={user.full_name} size={34} />
+          <Avatar name={user.full_name} photo={user.photo_data} size={34} />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-semibold text-white">{user.full_name}</p>
             <p className="truncate text-[13px] text-slate-400">{user.email}</p>

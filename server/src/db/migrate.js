@@ -23,7 +23,10 @@ const { describeConnectionError, resolveSsl, parseDatabaseUrl } = require('./con
 const LOCK_KEY = 7311424001; // arbitrary constant shared by every migrator of this app
 
 const MIGRATIONS = {
-  tenant: [{ version: 1, name: 'baseline', file: 'tenant/0001_baseline.sql' }],
+  tenant: [
+    { version: 1, name: 'baseline', file: 'tenant/0001_baseline.sql' },
+    { version: 2, name: 'user_profile_photo', file: 'tenant/0002_user_profile_photo.sql' },
+  ],
   registry: [{ version: 1, name: 'registry', file: 'registry/0001_registry.sql' }],
 };
 

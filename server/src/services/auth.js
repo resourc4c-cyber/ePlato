@@ -16,7 +16,7 @@ const CHALLENGE_MS = 5 * 60 * 1000;
 
 // The only two ways a user is ever looked up. Fixed SQL: nothing is interpolated.
 const USER_SELECT = `
-    SELECT u.id, u.public_id, u.email, u.password_hash, u.full_name, u.phone, u.is_active,
+    SELECT u.id, u.public_id, u.email, u.password_hash, u.full_name, u.phone, u.photo_data, u.is_active,
            u.failed_logins, u.locked_until, r.name AS role,
            s.id AS student_id, s.status AS student_status, st.id AS staff_id, st.location AS staff_location
     FROM users u
@@ -40,7 +40,7 @@ async function loadUser(by, param, database = getDb()) {
 
 function publicUser(u, platform = getDatabaseContext()?.platform) {
   return {
-    id: u.id, public_id: u.public_id, email: u.email, full_name: u.full_name, phone: u.phone,
+    id: u.id, public_id: u.public_id, email: u.email, full_name: u.full_name, phone: u.phone, photo_data: u.photo_data || null,
     role: platform ? 'SUPER_ADMIN' : u.role,
     student_id: u.student_id || null, student_status: u.student_status || null,
     staff_id: u.staff_id || null, staff_location: u.staff_location || null,

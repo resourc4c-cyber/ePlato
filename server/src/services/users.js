@@ -68,6 +68,27 @@ async function update(id, data, actor, { ip, reason, now }) {
   return (await list({})).find((u) => u.id === id);
 }
 
+async function updateOwnProfile(id, data, actor, { ip, now }) {
+  const db = getDb();
+  const before = await db.get('SELECT id, full_name, phone, photo_data FROM users WHERE id = ?', [id]);
+  if (!before) throw notFound('Account not found.');
+  const next = { ...before, ...data };
+  const changed = ['full_name', 'phone', 'photo_data'].filter((key) => key in data && data[key] !== before[key]);
+  await db.transaction(async () => {
+    await db.run('UPDATE users SET full_name = ?, phone = ?, photo_data = ?, updated_at = ? WHERE id = ?',
+      [next.full_name, next.phone || null, next.photo_data || null, now.toISOString(), id]);
+    if (changed.length) {
+      const auditValue = (key, value) => key === 'photo_data' ? (value ? '[photo]' : null) : value;
+      await audit.log({
+        actor, ip, action: 'USER_PROFILE_UPDATED', entityType: 'user', entityId: id,
+        oldValues: Object.fromEntries(changed.map((key) => [key, auditValue(key, before[key])])),
+        newValues: Object.fromEntries(changed.map((key) => [key, auditValue(key, next[key])])),
+      });
+    }
+  });
+  return { full_name: next.full_name, phone: next.phone, photo_data: next.photo_data || null };
+}
+
 async function resetPassword(id, actor, { ip, now }) {
   const db = getDb();
   const u = await db.get(`SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name IN ('ADMIN','STAFF')
@@ -83,4 +104,4 @@ async function resetPassword(id, actor, { ip, now }) {
   return { temporary_password: pwd };
 }
 
-module.exports = { list, create, update, resetPassword };
+module.exports = { list, create, update, updateOwnProfile, resetPassword };
